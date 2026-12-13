@@ -1,4 +1,4 @@
-# empty-os — Home 0.0.1
+# empty-os — Home 0.0.2
 
 LineageOS 기반 게임기용 HOME 시스템 앱. 이 단계는 독립 APK로 홈 UI를 검증하는 단계이며 전체 ROM은 아직 아니다.
 

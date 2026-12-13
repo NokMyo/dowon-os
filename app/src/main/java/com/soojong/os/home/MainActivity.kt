@@ -16,6 +16,9 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.widget.Toast
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
@@ -66,11 +69,14 @@ class MainActivity : ComponentActivity() {
     private var lastAxis = 0
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        hideBars()
+        hideBarsSafely()
         setContent { MaterialTheme(colorScheme = darkColorScheme()) { HomeScreen(refresh, { input = it }) } }
     }
-    override fun onResume() { super.onResume(); refresh++; hideBars() }
-    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBars() }
+    override fun onResume() { super.onResume(); refresh++; hideBarsSafely() }
+    override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) hideBarsSafely() }
+    private fun hideBarsSafely() {
+        runCatching { hideBars() }.onFailure { Log.w("EmptyOS", "Immersive mode unavailable", it) }
+    }
     @Suppress("DEPRECATION") private fun hideBars() {
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
@@ -108,21 +114,24 @@ class MainActivity : ComponentActivity() {
     val prefs = ctx.getSharedPreferences("recent", Context.MODE_PRIVATE)
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(intent, 0).distinctBy { it.activityInfo.packageName }.mapNotNull { info ->
+        runCatching {
         val app = info.activityInfo.applicationInfo
-        if (app.packageName == ctx.packageName || (app.category != ApplicationInfo.CATEGORY_GAME && (app.flags and ApplicationInfo.FLAG_IS_GAME) == 0)) return@mapNotNull null
+        if (app.packageName == ctx.packageName || (app.category != ApplicationInfo.CATEGORY_GAME && (app.flags and ApplicationInfo.FLAG_IS_GAME) == 0)) return@runCatching null
         val icon = runCatching { val d = info.loadIcon(pm); val bmp = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888); d.setBounds(0,0,128,128); d.draw(AndroidCanvas(bmp)); bmp.asImageBitmap() }.getOrNull()
         Game(info.loadLabel(pm).toString(), app.packageName, R.drawable.lumen, icon, prefs.getLong(app.packageName,0))
+        }.onFailure { Log.w("EmptyOS", "Skipping unavailable app", it) }.getOrNull()
     }.sortedWith(compareByDescending<Game>{it.played}.thenBy{it.title.lowercase()})
 }
 private fun readStatus(ctx: Context): Status {
-    val battery = ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
-    val cm = ctx.getSystemService(ConnectivityManager::class.java)
-    val wifi = cm?.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+    val battery = runCatching { ctx.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1 }.getOrDefault(-1)
+    val wifi = runCatching { val cm = ctx.getSystemService(ConnectivityManager::class.java); cm?.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }.getOrDefault(false)
     return Status(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()),battery,wifi)
 }
 @Composable private fun HomeScreen(refresh: Int, bindInput: (((Int)->Boolean)?)->Unit) {
     val ctx = LocalContext.current
-    val installed = remember(refresh) { loadGames(ctx) }
+    val installed by produceState(initialValue = emptyList<Game>(), key1 = refresh) {
+        value = withContext(Dispatchers.IO) { runCatching { loadGames(ctx.applicationContext) }.onFailure { Log.w("EmptyOS", "Game discovery failed", it) }.getOrDefault(emptyList()) }
+    }
     val games = installed.ifEmpty { samples }
     var selected by remember { mutableIntStateOf(0) }
     var zone by remember { mutableStateOf(Zone.CARDS) }
@@ -159,7 +168,7 @@ private fun readStatus(ctx: Context): Status {
         fun d(n: Float): Dp = (n*unit).dp
         Crossfade(game, animationSpec=tween(360), label="game background", modifier=Modifier.fillMaxSize()) { item ->
             Box(Modifier.fillMaxSize()) {
-                if(item.pkg==null) Image(painterResource(item.art),null,Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(w*0.80f),contentScale=ContentScale.Crop)
+                if(item.pkg==null) SampleArt(item.art, null, Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(w*0.80f))
                 else {
                     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xff11171f),Color(0xff38424c)))))
                     item.icon?.let { Image(it,null,Modifier.align(Alignment.CenterEnd).padding(end=w*0.13f).size(h*0.48f),alpha=0.68f) }
@@ -169,7 +178,7 @@ private fun readStatus(ctx: Context): Status {
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=w*0.035f,vertical=d(17f)).align(Alignment.TopCenter),verticalAlignment=Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.ic_soojong),null,Modifier.size(d(18f)))
+            Glyph("brand",d(18f),Color.White)
             Spacer(Modifier.width(d(6f))); Text("empty-os",fontSize=(12*unit).sp,color=Color.White)
             Spacer(Modifier.weight(1f)); Glyph("wifi",d(15f),if(status.wifi) Color.White else Color.Gray); Spacer(Modifier.width(d(8f)))
             Text(if(status.battery in 0..100) "${status.battery}%" else "—%",color=Color.White,fontSize=(12*unit).sp)
@@ -188,7 +197,7 @@ private fun readStatus(ctx: Context): Status {
             games.drop(start).take(3).forEachIndexed { index,item ->
                 val i=start+index; val active=i==selected; val shape=RoundedCornerShape(d(7f))
                 Box(Modifier.width(w*0.115f).height(h*0.145f).clip(shape).background(Color(0xff29303b)).then(if(active) Modifier.border(d(if(zone==Zone.CARDS) 2f else 1f),Color.White.copy(alpha=if(zone==Zone.CARDS) 1f else 0.65f),shape) else Modifier).clickable { if(active) play() else {selected=i;zone=Zone.CARDS} },contentAlignment=Alignment.Center) {
-                    if(item.pkg==null) Image(painterResource(item.art),item.title,Modifier.fillMaxSize(),contentScale=ContentScale.Crop) else item.icon?.let { Image(it,item.title,Modifier.size(h*0.10f)) } ?: Text(item.title.take(2),color=Color.White)
+                    if(item.pkg==null) SampleArt(item.art, item.title, Modifier.fillMaxSize()) else item.icon?.let { Image(it,item.title,Modifier.size(h*0.10f)) } ?: Text(item.title.take(2),color=Color.White)
                     if(active) Box(Modifier.matchParentSize().border(d(if(zone==Zone.CARDS) 2f else 1f),Color.White.copy(alpha=0.9f),shape))
                 }
             }
@@ -212,6 +221,7 @@ private fun readStatus(ctx: Context): Status {
             if(filled) drawPath(shape,color) else drawPath(shape,color,style=Stroke(stroke,cap=StrokeCap.Round,join=StrokeJoin.Round))
         }
         when(name){
+            "brand"->{line(5f,8f,5f,20f);line(12f,4f,12f,20f);line(19f,11f,19f,20f)}
             "home"->{path(3f,11f,12f,3f,21f,11f,21f,21f,15f,21f,15f,14f,9f,14f,9f,21f,3f,21f,3f,11f)}
             "library"->{path(3f,4f,7f,4f,7f,21f,3f,21f,closed=true);path(10f,4f,14f,4f,14f,21f,10f,21f,closed=true);path(17f,4f,20f,3f,23f,20f,19f,21f,closed=true)}
             "market"->{path(5f,8f,19f,8f,21f,21f,3f,21f,closed=true);drawArc(color,180f,180f,false,p(8f,2f),Size(8*s,12*s),style=Stroke(stroke,cap=StrokeCap.Round))}
@@ -222,4 +232,20 @@ private fun readStatus(ctx: Context): Status {
             "play"->path(8f,4f,20f,12f,8f,20f,closed=true,filled=true)
         }
     }
+}
+
+/** Rasterize with Android's native drawable implementation; avoid Compose vector parsing on startup. */
+@Composable private fun SampleArt(id: Int, description: String?, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val bitmap = remember(id, ctx) {
+        runCatching {
+            val drawable = requireNotNull(ctx.getDrawable(id))
+            val image = Bitmap.createBitmap(960, 540, Bitmap.Config.ARGB_8888)
+            drawable.setBounds(0, 0, image.width, image.height)
+            drawable.draw(AndroidCanvas(image))
+            image.asImageBitmap()
+        }.onFailure { Log.w("EmptyOS", "Sample art unavailable", it) }.getOrNull()
+    }
+    if (bitmap != null) Image(bitmap, description, modifier, contentScale = ContentScale.Crop)
+    else Box(modifier.background(Brush.linearGradient(listOf(Color(0xff151a24), Color(0xff38434f)))))
 }
