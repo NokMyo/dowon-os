@@ -1,4 +1,4 @@
-# empty-os — Home 0.1.0
+# empty-os — Home 0.0.1
 
 LineageOS 기반 게임기용 HOME 시스템 앱. 이 단계는 독립 APK로 홈 UI를 검증하는 단계이며 전체 ROM은 아직 아니다.
 
@@ -14,7 +14,7 @@ LineageOS 기반 게임기용 HOME 시스템 앱. 이 단계는 독립 APK로 �
 Android Studio에서 이 프로젝트를 열고 JDK 17, SDK 35, Gradle 8.9로 동기화한다. 로컬 Gradle 8.9에서 `gradle :app:assembleDebug`. Gradle wrapper 바이너리는 포함하지 않는다.
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions의 Build empty-os Home에서 빌드 및 APK artifact를 확인한다. 실기기 검증은 아직 수행하지 않았다.
+GitHub Releases에서 빌드된 APK를 확인한다. 실기기 검증은 아직 수행하지 않았다.
 
 ## ROM 통합
 독립 앱 검증 후 LineageOS 제품 설정에 HOME 모듈로 통합한다. 실제 전원 종료, 시스템 전역 입력, 부팅 애니메이션은 ROM 통합 단계에서 개발한다.

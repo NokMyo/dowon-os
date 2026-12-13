@@ -5,7 +5,7 @@ on:
     branches: [main, master]
   pull_request:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -23,7 +23,18 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle --no-daemon :app:assembleDebug
-      - uses: actions/upload-artifact@v4
-        with:
-          name: empty-os-home-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish APK
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)
+          test -n "$version"
+          tag="v$version"
+          apk="empty-os-$version.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$apk"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists; leaving it unchanged."
+          else
+            gh release create "$tag" "$apk" --target "$GITHUB_SHA" --title "$version" --notes "" --prerelease
+          fi
