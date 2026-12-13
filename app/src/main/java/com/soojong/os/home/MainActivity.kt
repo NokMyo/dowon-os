@@ -170,7 +170,7 @@ private fun readStatus(ctx: Context): Status {
         }
         Row(Modifier.fillMaxWidth().padding(horizontal=w*0.035f,vertical=d(17f)).align(Alignment.TopCenter),verticalAlignment=Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_soojong),null,Modifier.size(d(18f)))
-            Spacer(Modifier.width(d(6f))); Text("Soojong OS",fontSize=(12*unit).sp,color=Color.White)
+            Spacer(Modifier.width(d(6f))); Text("empty-os",fontSize=(12*unit).sp,color=Color.White)
             Spacer(Modifier.weight(1f)); Glyph("wifi",d(15f),if(status.wifi) Color.White else Color.Gray); Spacer(Modifier.width(d(8f)))
             Text(if(status.battery in 0..100) "${status.battery}%" else "—%",color=Color.White,fontSize=(12*unit).sp)
             Spacer(Modifier.width(d(4f))); Glyph("battery",d(18f),Color.White); Spacer(Modifier.width(d(12f))); Text(status.clock,color=Color.White,fontSize=(12*unit).sp)
