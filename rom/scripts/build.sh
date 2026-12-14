@@ -14,10 +14,12 @@ source build/envsetup.sh
 breakfast beyond0lte
 brunch beyond0lte
 out="$root/out/target/product/beyond0lte"
-# Only accept an installer produced by the current build's lineage package link.
-zip="$out/lineage_beyond0lte-ota.zip"
+# Use the exact package produced by upstream bacon.mk.
+version="$(get_build_var LINEAGE_VERSION)"
+test -n "$version"
+zip="$out/lineage-$version.zip"
 if [[ ! -f "$zip" ]]; then
-    echo "Expected OTA link not present; inspect successful brunch output in $out." >&2
+    echo "Expected Lineage OTA package not present; inspect successful brunch output in $out." >&2
     exit 1
 fi
 stamp="$(date -u +%Y%m%d-%H%M%S)"
