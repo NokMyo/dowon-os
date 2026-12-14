@@ -1,3 +1,11 @@
+# empty-os
+
+LineageOS 기반 Galaxy S10e 게임기용 커스텀 ROM 개발 프로젝트.
+
+**ROM 개발이 주 경로다.** [ROM 빌드 가이드](rom/README.md) · [홈 화면 디자인 명세](docs/home-reference.md)
+
+현재 ROM 통합 소스 단계이며 전체 ROM 컴파일 및 실기기 부팅은 미검증이다. 아래 HOME 앱은 ROM에 포함되는 UI 구성 요소이며 독립 APK는 개발용이다.
+
 # empty-os — Home 0.0.2
 
 LineageOS 기반 게임기용 HOME 시스템 앱. 이 단계는 독립 APK로 홈 UI를 검증하는 단계이며 전체 ROM은 아직 아니다.

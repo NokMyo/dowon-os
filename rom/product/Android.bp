@@ -1,0 +1,6 @@
+android_app_import {
+    name: "EmptyOsHome",
+    apk: "EmptyOsHome.apk",
+    default_dev_cert: true,
+    product_specific: true,
+}
